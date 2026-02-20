@@ -2,12 +2,15 @@
 
 require_once __DIR__ . '/../vendor/autoload.php';
 
+use Api\Lib\Http\Request;
+use Api\Lib\Http\Response;
+use Api\Lib\Router\Router;
+
 try {
-    $request = new \Api\Lib\Http\Request();
-    $response = \Api\Lib\Http\Router::run($request);
+    $request = new Request();
+    $response = Router::run($request);
     $response->send();
     exit();
 } catch (Exception $e) {
-    http_response_code(500);
-    echo json_encode(['error' => $e->getMessage()]);
+    $response = new Response(500, [], ['error' => 'Internal Server Error']);
 }

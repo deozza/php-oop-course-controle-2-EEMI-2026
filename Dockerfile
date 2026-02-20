@@ -15,7 +15,8 @@ RUN a2enmod rewrite
 RUN service apache2 restart
 
 WORKDIR /var/www/html
-COPY ./app /var/www/html
+COPY ./app ./app
+COPY ./api ./api
 
 RUN composer install
 RUN composer dump-autoload

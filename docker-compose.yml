@@ -4,6 +4,9 @@ services:
           build: .
           ports:
                - 8888:80
+          volumes:
+               - ./app:/var/www/html/app
+               - ./api:/var/www/html/api
           depends_on:
               - php-oop-exercice-db
      php-oop-exercice-db:
