@@ -1,82 +1,37 @@
 <?php
-session_start();
+require_once __DIR__ . '/init.php';
 
-function isLoggedIn(): bool {
-    return isset($_SESSION['user_id']);
+use App\Src\Database\Connection;
+use App\Src\Auth\Auth;
+use App\Src\Repository\PostRepository;
+use App\Src\Repository\UserRepository;
+
+$pdo = (new Connection())->getPdo();
+$postRepo = new PostRepository($pdo);
+$userRepo = new UserRepository($pdo);
+
+$userId = ($_GET['id'] ?? 0);
+if ($userId < 1) {
+    header('Location: /');
+    exit;
 }
 
-function getDbConnexion(): PDO {
-    $host = 'php-oop-exercice-db';
-    $db = 'blog';
-    $user = 'root';
-    $password = 'password';
+$page = ($_GET['page'] ?? 1);
+$limit = ($_GET['limit'] ?? 10);
+if ($page < 1) { $page = 1; }
+if ($limit < 1) { $limit = 10; }
+if ($limit > 50) { $limit = 50; }
 
-    $dsn = "mysql:host=$host;dbname=$db;charset=UTF8";
+$user = $userRepo->findById($userId);
 
-    return new PDO($dsn, $user, $password);
-}
+$totalPosts = $postRepo->countByUserId($userId);
+$pagesCount = ceil($totalPosts / $limit);
+if ($pagesCount < 1) { $pagesCount = 1; }
+if ($page > $pagesCount) { $page = $pagesCount; }
 
-function getPosts(): array {
-    $currentPage = getPage();
-    $postsPerPage = getLimit();
-    $offset = ($currentPage - 1) * $postsPerPage;
-    
-    $sql = "SELECT posts.id, posts.title, posts.created_at
-    FROM posts 
-    INNER JOIN users ON posts.user_id = users.id
-    WHERE posts.user_id = :id
-    ORDER BY posts.created_at DESC
-    LIMIT 10
-    OFFSET $offset;
-    ";
-
-    $stmt = getDbConnexion()->prepare($sql);
-    $stmt->execute(['id' => $_GET['id']]);
-    $posts = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-    return $posts;
-}
-
-
-function getPage(): int {
-    return $_GET['page'] ?? 1;
-}
-
-function getLimit(): int {
-    return $_GET['limit'] ?? 10;
-}
-
-
-function getPostsCount(): int {
-    $sql = "SELECT COUNT(*) FROM posts WHERE user_id = :id";
-    $stmt = getDbConnexion()->prepare($sql);
-    $stmt->execute(['id' => $_GET['id']]);
-    $count = $stmt->fetchColumn();
-
-    return $count;
-}
-
-function getPagination(): array {
-    $postsCount = getPostsCount();
-    $postsPerPage = getLimit();
-    $pagesCount = ceil($postsCount / $postsPerPage);
-
-    return [
-        'pagesCount' => $pagesCount,
-        'currentPage' => getPage(),
-    ];
-}
-
-function getUser(int $id): array {
-    $sql = "SELECT * FROM users WHERE id = :id";
-    $stmt = getDbConnexion()->prepare($sql);
-    $stmt->execute(['id' => $id]);
-    $user = $stmt->fetch(PDO::FETCH_ASSOC);
-
-    return $user;
-}
-
+$posts = $postRepo->findByUserIdPaginated($userId, $page, $limit);
 ?>
+
 
 <!doctype html>
 <html class="h-full">
@@ -91,7 +46,7 @@ function getUser(int $id): array {
             <div class="flex flex-row w-full h-24 bg-gray-900 items-center justify-center">
                 <div class="w-11/12 flex flex-row items-center justify-end space-x-4">
                     <a href="/" class="text-white">Homepage</a>
-                    <?php if (isLoggedIn()): ?>
+                    <?php if (Auth::check()): ?>
                         <a href="/blogs/new.php" class="text-white">Create post</a>
                         <a href="/profile.php" class="text-white">Profile</a>
                         <a href="/logout.php" class="text-white">Logout</a>
@@ -102,10 +57,10 @@ function getUser(int $id): array {
                 </div>
             </div>
             <div class="flex flex-col w-11/12 items-center justify-start space-y-5">
-                <h1 class="text-4xl">Posts of <?= getUser($_GET['id'])['name'] ?></h1>
+                <h1 class="text-4xl">Posts of <?= $user['name'] ?></h1>
 
                 <div class="flex flex-col w-full items-center justify-start space-y-4">
-                    <?php foreach(getPosts() as $post): ?>
+                    <?php foreach ($posts as $post): ?>
                         <div class="flex flex-col w-full items-center justify-start border border-gray-300 p-4">
                             <a href="/blogs/index.php?id=<?= $post['id'] ?>" class="text-2xl"><?= $post['title'] ?></a>
                         </div>
@@ -113,12 +68,12 @@ function getUser(int $id): array {
                 </div>
 
                 <div class="flex flex-row w-full items-center justify-center space-x-4">
-                    <?php for ($i = 1; $i <= getPagination()['pagesCount']; $i++): ?>
-                        <?php if($i !== getPage()): ?>
-                            <a href="/?page=<?= $i ?>" class="text-xl underline text-gray"><?= $i ?></a>
+                    <?php for ($i = 1; $i <= $pagesCount; $i++): ?>
+                        <?php if ($i !== $page): ?>
+                            <a href="/users.php?id=<?= $userId ?>&page=<?= $i ?>&limit=<?= $limit ?>" class="text-xl underline text-gray"><?= $i ?></a>
                         <?php else: ?>
                             <p class="text-2xl font-bold text-black"><?= $i ?></p>
-                        <? endif; ?>
+                        <?php endif; ?>
                     <?php endfor; ?>
                 </div>
             </div>

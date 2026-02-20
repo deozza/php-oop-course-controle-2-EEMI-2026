@@ -1,51 +1,31 @@
 <?php
-session_start();
+require_once __DIR__ . '/init.php';
 
-function isLoggedIn(): bool {
-    return isset($_SESSION['user_id']);
-}
+use App\Src\Database\Connection;
+use App\Src\Auth\Auth;
+use App\Src\Repository\UserRepository;
 
-function getDbConnexion(): PDO {
-    $host = 'php-oop-exercice-db';
-    $db = 'blog';
-    $user = 'root';
-    $password = 'password';
-
-    $dsn = "mysql:host=$host;dbname=$db;charset=UTF8";
-
-    return new PDO($dsn, $user, $password);
-}
-
-function login(string $email, string $password) {
-    $sql = "SELECT * FROM users WHERE email = :email";
-    $stmt = getDbConnexion()->prepare($sql);
-    $stmt->execute(['email' => $email]);
-    $user = $stmt->fetch(PDO::FETCH_ASSOC);
-
-    if (!$user) {
-        return false;
-    }
-
-    if (!password_verify($password, $user['password'])) {
-        return false;
-    }
-
-    $_SESSION['user_id'] = $user['id'];
-    header('Location: /profile.php');
-    exit;
-}
+$pdo = (new Connection())->getPdo();
+$userRepo = new UserRepository($pdo);
 
 $success = null;
 
-if($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $email = $_POST['email'];
-    $password = $_POST['password'];
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $email = ($_POST['email'] ?? '');
+    $password = ($_POST['password'] ?? '');
 
-    $success = login($email, $password);
+    $user = $userRepo->findByEmail($email);
+
+    if (!$user) {
+        $success = false;
+    } elseif (!password_verify($password, $user['password'])) {
+        $success = false;
+    } else {
+        Auth::login($user['id']);
+        header('Location: /profile.php');
+        exit;
+    }
 }
-
-
-
 ?>
 
 <!doctype html>
@@ -61,7 +41,7 @@ if($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div class="flex flex-row w-full h-24 bg-gray-900 items-center justify-center">
                 <div class="w-11/12 flex flex-row items-center justify-end space-x-4">
                     <a href="/" class="text-white">Homepage</a>
-                    <?php if (isLoggedIn()): ?>
+                    <?php if (Auth::check()): ?>
                         <a href="/blogs/new.php" class="text-white">Create post</a>
                         <a href="/profile.php" class="text-white">Profile</a>
                         <a href="/logout.php" class="text-white">Logout</a>

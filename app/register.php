@@ -1,50 +1,30 @@
 <?php
-session_start();
+require_once __DIR__ . '/init.php';
 
-function isLoggedIn(): bool {
-    return isset($_SESSION['user_id']);
-}
-function getDbConnexion(): PDO {
-    $host = 'php-oop-exercice-db';
-    $db = 'blog';
-    $user = 'root';
-    $password = 'password';
+use App\Src\Database\Connection;
+use App\Src\Auth\Auth;
+use App\Src\Repository\UserRepository;
 
-    $dsn = "mysql:host=$host;dbname=$db;charset=UTF8";
-
-    return new PDO($dsn, $user, $password);
-}
-
-function register(string $username, string $email, string $password) {
-    $sql = "SELECT * FROM users WHERE email = :email OR name = :username";
-    $stmt = getDbConnexion()->prepare($sql);
-    $stmt->execute(['email' => $email, 'username' => $username]);
-    $user = $stmt->fetch(PDO::FETCH_ASSOC);
-
-    if (!empty($user)) {
-        return false;
-    }
-
-    $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
-    
-    $sql = "INSERT INTO users (name, email, password) VALUES (:name, :email, :password);";
-    $stmt = getDbConnexion()->prepare($sql);
-    $stmt->execute(['name' => $username, 'email' => $email, 'password' => $hashedPassword]);
-    
-    header('Location: /login.php');
-    exit;
-}
+$pdo = (new Connection())->getPdo();
+$userRepo = new UserRepository($pdo);
 
 $success = null;
 
-if($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $username = $_POST['username'];
-    $password = $_POST['password'];
-    $email = $_POST['email'];
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $username = ($_POST['username'] ?? '');
+    $email = ($_POST['email'] ?? '');
+    $password = ($_POST['password'] ?? '');
 
-    $success = register($username, $email, $password);
+    if ($userRepo->existsByEmailOrName($email, $username)) {
+        $success = false;
+    } else {
+        $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
+        $userRepo->create($username, $email, $hashedPassword);
+
+        header('Location: /login.php');
+        exit;
+    }
 }
-
 ?>
 
 <!doctype html>
@@ -60,7 +40,7 @@ if($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div class="flex flex-row w-full h-24 bg-gray-900 items-center justify-center">
                 <div class="w-11/12 flex flex-row items-center justify-end space-x-4">
                     <a href="/" class="text-white">Homepage</a>
-                    <?php if (isLoggedIn()): ?>
+                    <?php if (Auth::check()): ?>
                         <a href="/blogs/new.php" class="text-white">Create post</a>
                         <a href="/profile.php" class="text-white">Profile</a>
                         <a href="/logout.php" class="text-white">Logout</a>
