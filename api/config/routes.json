@@ -1,0 +1,37 @@
+[
+    {
+        "path": "/api/blogs",
+        "method": "GET",
+        "controller": "BlogController"
+    },
+    {
+        "path": "/api/blogs",
+        "method": "POST",
+        "controller": "BlogController"
+    },
+    {
+        "path": "/api/users/{id}/blogs",
+        "method": "GET",
+        "controller": "UserController"
+    },
+    {
+        "path": "/api/blogs/{id}/comments",
+        "method": "GET",
+        "controller": "BlogController"
+    },
+    {
+        "path": "/api/blogs/{id}/comments",
+        "method": "POST",
+        "controller": "BlogController"
+    },
+    {
+        "path": "/api/auth/login",
+        "method": "POST",
+        "controller": "AuthController"
+    },
+    {
+        "path": "/api/auth/register",
+        "method": "POST",
+        "controller": "AuthController"
+    }
+]
